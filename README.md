@@ -1,116 +1,167 @@
 # retail-platform
 
-A production-ready retail e-commerce backend built with Spring Boot, MongoDB, Kafka, and GCP.
-
-Live API: https://retail-platform-73450871659.europe-west1.run.app/swagger-ui/index.html
+Backend e-commerce Spring Boot avec MongoDB et Kafka. Le projet contient le
+service principal et deux applications ajoutées pour introduire une architecture
+microservices minimale.
 
 ## Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Runtime | Java 21 + Spring Boot 3.5.14 |
-| Database | MongoDB Atlas |
-| Messaging | Apache Kafka (Confluent Cloud) |
-| Deployment | GCP Cloud Run |
-| Build | Docker + Cloud Build |
+- Java 21, Spring Boot 3.5.14
+- MongoDB local ou MongoDB Atlas
+- Kafka local ou Confluent Cloud
+- Spring Cloud Config
+- Docker Compose, Docker et Google Cloud Run
 
 ## Architecture
 
-
-```
-POST /api/v1/orders
-         │
-         ▼
-   OrderService ──publish──► Kafka: order.placed
-         │                           │
-         ▼                           ▼
-   Order{PENDING}         StockEventConsumer
-   → MongoDB                         │
-                          ┌──────────┴──────────┐
-                          ▼                     ▼
-                  Order{CONFIRMED}       Order{CANCELLED}
-                  stock decremented      insufficient stock
-                          │
-                          └──publish──► Kafka: stock.updated
+```text
+retail-platform : API, commandes et stock       : 8080
+config-server   : configuration centralisee     : 8888
+notification-service : consumer Kafka            : 8081
 ```
 
+Flux principal :
 
+```text
+POST /orders
+            -> order.placed
+            -> retail-platform decremente le stock
+            -> stock.updated
+            -> notification-service logue une notification
+```
 
-## Endpoints
+Le service principal conserve toute la logique métier existante. Le
+`notification-service` est indépendant et ne fait qu'écouter `stock.updated`.
 
-### Products
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/v1/products` | List all products (paginated, filterable by category) |
-| GET | `/api/v1/products/{id}` | Get product by ID |
-| GET | `/api/v1/products/sku/{sku}` | Get product by SKU |
-| POST | `/api/v1/products` | Create a product |
-| PUT | `/api/v1/products/{id}` | Update a product |
-| DELETE | `/api/v1/products/{id}` | Delete a product |
+## Démarrage local
 
-### Stock
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/v1/stock/{productId}` | Get stock for a product |
-| POST | `/api/v1/stock` | Initialize stock |
-| PATCH | `/api/v1/stock/{productId}/adjust` | Adjust stock (IN / OUT) |
+Prérequis : Java 21, Maven et Docker Desktop.
 
-### Orders
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/v1/orders` | Place an order |
-| GET | `/api/v1/orders/{id}` | Get order by ID |
-| GET | `/api/v1/orders?customerId={id}` | Get orders by customer |
+### 1. Dépendances
 
-## Key design decisions
-
-**Why separate `stock` from `product`?**
-Stock changes on every order. The catalog changes rarely. Two aggregates with different write frequencies — merging them would cause unnecessary write conflicts at scale.
-
-**Why Kafka over direct HTTP calls?**
-Decoupling. The order service publishes an event and returns immediately. Stock, email, warehouse — each consumer reacts independently at its own pace. If a consumer is down, events persist in the topic and are processed on restart. No lost orders.
-
-**Why `PENDING` → `CONFIRMED` status flow?**
-The order is recorded instantly (fast response to client), stock is decremented asynchronously by the Kafka consumer. This is eventual consistency — the final state is always coherent, just not instantaneous.
-
-**Why immutable SKU?**
-The SKU is the business identifier of a product — it appears on labels, in orders, in third-party systems. Changing it after creation would cause data inconsistency across the board.
-
-**Why Java records for DTOs?**
-Immutable, concise, zero boilerplate. The Mongo document and the API response are always separate types — if the persistence layer changes, the API contract doesn't break.
-
-## Running locally
-
-```bash
-# 1. Start MongoDB + Kafka
+```powershell
 docker-compose up -d
+```
 
-# 2. Start the Config Server on port 8888
+Kafka écoute sur `localhost:9092` et MongoDB sur
+`mongodb://localhost:27017/retail`.
+
+### 2. Applications
+
+Ouvre trois terminaux depuis la racine du projet.
+
+Terminal 1 :
+
+```powershell
 cd config-server
 mvn spring-boot:run
+```
 
-# 3. In another terminal, run the API on port 8080
+Terminal 2 :
+
+```powershell
 mvn spring-boot:run
+```
 
-# 4. In a third terminal, run notifications on port 8081
+Terminal 3 :
+
+```powershell
 cd notification-service
 mvn spring-boot:run
 ```
 
-The Config Server must be started before the two clients so they can load their
-centralized configuration. Both clients use `optional:configserver`, so the
-existing local configuration remains available if the Config Server is down.
+Le Config Server doit démarrer en premier. Les deux clients chargent leur
+configuration via `optional:configserver` et gardent leur configuration locale
+comme fallback.
 
-The local setup uses Kafka at `localhost:9092` and MongoDB at
-`mongodb://localhost:27017/retail`. Override them with `KAFKA_BOOTSTRAP_SERVERS`
-and `MONGODB_URI` when needed.
+| Application | URL |
+|---|---|
+| API | http://localhost:8080 |
+| Swagger | http://localhost:8080/swagger-ui.html |
+| Config Server | http://localhost:8888 |
+| Notification service | http://localhost:8081 |
 
-The API is available at http://localhost:8080/swagger-ui.html. The notification
-service consumes `stock.updated` and logs one message for each event.
+## Tester le flux Kafka
 
-## Deployment
+Initialise un stock :
 
-Built and deployed on GCP Cloud Run via Cloud Build:
+```powershell
+curl.exe -X POST http://localhost:8080/api/v1/stock `
+      -H "Content-Type: application/json" `
+      -d '{"productId":"prod-001","sku":"SKU-001","quantity":10}'
+```
+
+Crée ensuite une commande :
+
+```powershell
+curl.exe -X POST http://localhost:8080/api/v1/orders `
+      -H "Content-Type: application/json" `
+      -d '{"customerId":"customer-001","items":[{"productId":"prod-001","sku":"SKU-001","quantity":2,"unitPrice":19.99}]}'
+```
+
+Le stock passe de `10` à `8`. Le terminal du service de notification affiche :
+
+```text
+Stock updated for product prod-001, sending notification...
+```
+
+## Configuration et événement
+
+Le Config Server sert les fichiers suivants :
+
+- `config-server/src/main/resources/config-repo/retail-platform.yml`
+- `config-server/src/main/resources/config-repo/notification-service.yml`
+
+L'événement `stock.updated` contient :
+
+```json
+{
+      "productId": "prod-001",
+      "sku": "SKU-001",
+      "quantityChanged": 2,
+      "reason": "ORDER",
+      "occurredAt": "2026-09-09T17:20:29.000Z"
+}
+```
+
+Le consumer utilise son propre DTO et lit `occurredAt` comme une chaîne de
+caractères ISO-8601. Il ne dépend donc pas de la classe Java du producteur.
+
+Pour remplacer les valeurs locales :
+
+```powershell
+$env:KAFKA_BOOTSTRAP_SERVERS="localhost:9092"
+$env:MONGODB_URI="mongodb://localhost:27017/retail"
+```
+
+## Endpoints principaux
+
+| Domaine | Méthodes |
+|---|---|
+| Products | `GET/POST/PUT/DELETE /api/v1/products` |
+| Stock | `GET/POST /api/v1/stock`, `PATCH /api/v1/stock/{productId}/adjust` |
+| Orders | `GET/POST /api/v1/orders` |
+
+## Dépannage
+
+Si `notification-service` répète une erreur `InvalidDefinitionException` sur
+`java.time.Instant`, arrête puis redémarre le service avec le code à jour :
+
+```powershell
+cd notification-service
+mvn spring-boot:run
+```
+
+Kafka relisait alors le même message car sa valeur ne pouvait pas être
+désérialisée.
+
+Pour arrêter l'environnement :
+
+```powershell
+docker-compose down
+```
+
+## Déploiement
 
 ```bash
 gcloud builds submit --tag gcr.io/retail-platform-496417/retail-platform
