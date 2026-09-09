@@ -82,15 +82,31 @@ Immutable, concise, zero boilerplate. The Mongo document and the API response ar
 ## Running locally
 
 ```bash
-# Start MongoDB + Kafka
+# 1. Start MongoDB + Kafka
 docker-compose up -d
 
-# Run the API
-./mvnw spring-boot:run
+# 2. Start the Config Server on port 8888
+cd config-server
+mvn spring-boot:run
 
-# Swagger UI
-open http://localhost:8080/swagger-ui.html
+# 3. In another terminal, run the API on port 8080
+mvn spring-boot:run
+
+# 4. In a third terminal, run notifications on port 8081
+cd notification-service
+mvn spring-boot:run
 ```
+
+The Config Server must be started before the two clients so they can load their
+centralized configuration. Both clients use `optional:configserver`, so the
+existing local configuration remains available if the Config Server is down.
+
+The local setup uses Kafka at `localhost:9092` and MongoDB at
+`mongodb://localhost:27017/retail`. Override them with `KAFKA_BOOTSTRAP_SERVERS`
+and `MONGODB_URI` when needed.
+
+The API is available at http://localhost:8080/swagger-ui.html. The notification
+service consumes `stock.updated` and logs one message for each event.
 
 ## Deployment
 
