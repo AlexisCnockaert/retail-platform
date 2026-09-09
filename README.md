@@ -1,78 +1,77 @@
 # retail-platform
 
-Backend e-commerce Spring Boot avec MongoDB et Kafka. Le projet contient le
-service principal et deux applications ajoutées pour introduire une architecture
-microservices minimale.
+Spring Boot e-commerce backend with MongoDB and Kafka. The project contains the
+main service and two additional applications that introduce a minimal
+microservices architecture.
 
 ## Stack
 
 - Java 21, Spring Boot 3.5.14
-- MongoDB local ou MongoDB Atlas
-- Kafka local ou Confluent Cloud
+- MongoDB local or MongoDB Atlas
+- Kafka local or Confluent Cloud
 - Spring Cloud Config
-- Docker Compose, Docker et Google Cloud Run
+- Docker Compose, Docker, and Google Cloud Run
 
 ## Architecture
 
 ```text
-retail-platform : API, commandes et stock       : 8080
-config-server   : configuration centralisee     : 8888
-notification-service : consumer Kafka            : 8081
+retail-platform       : API, orders and stock       : 8080
+config-server         : centralized configuration  : 8888
+notification-service  : Kafka consumer              : 8081
 ```
 
-Flux principal :
+Main flow:
 
 ```text
 POST /orders
             -> order.placed
-            -> retail-platform decremente le stock
+            -> retail-platform decrements stock
             -> stock.updated
-            -> notification-service logue une notification
+            -> notification-service logs a notification
 ```
 
-Le service principal conserve toute la logique métier existante. Le
-`notification-service` est indépendant et ne fait qu'écouter `stock.updated`.
+The main service keeps all existing business logic. The `notification-service`
+is independent and only listens to `stock.updated`.
 
-## Démarrage local
+## Local setup
 
-Prérequis : Java 21, Maven et Docker Desktop.
+Requirements: Java 21, Maven, and Docker Desktop.
 
-### 1. Dépendances
+### 1. Dependencies
 
 ```powershell
 docker-compose up -d
 ```
 
-Kafka écoute sur `localhost:9092` et MongoDB sur
+Kafka runs on `localhost:9092` and MongoDB runs on
 `mongodb://localhost:27017/retail`.
 
 ### 2. Applications
 
-Ouvre trois terminaux depuis la racine du projet.
+Open three terminals from the project root.
 
-Terminal 1 :
+Terminal 1:
 
 ```powershell
 cd config-server
 mvn spring-boot:run
 ```
 
-Terminal 2 :
+Terminal 2:
 
 ```powershell
 mvn spring-boot:run
 ```
 
-Terminal 3 :
+Terminal 3:
 
 ```powershell
 cd notification-service
 mvn spring-boot:run
 ```
 
-Le Config Server doit démarrer en premier. Les deux clients chargent leur
-configuration via `optional:configserver` et gardent leur configuration locale
-comme fallback.
+Start the Config Server first. Both clients load their configuration through
+`optional:configserver` and keep their local configuration as a fallback.
 
 | Application | URL |
 |---|---|
@@ -81,9 +80,9 @@ comme fallback.
 | Config Server | http://localhost:8888 |
 | Notification service | http://localhost:8081 |
 
-## Tester le flux Kafka
+## Test the Kafka flow
 
-Initialise un stock :
+Initialize stock:
 
 ```powershell
 curl.exe -X POST http://localhost:8080/api/v1/stock `
@@ -91,7 +90,7 @@ curl.exe -X POST http://localhost:8080/api/v1/stock `
       -d '{"productId":"prod-001","sku":"SKU-001","quantity":10}'
 ```
 
-Crée ensuite une commande :
+Then create an order:
 
 ```powershell
 curl.exe -X POST http://localhost:8080/api/v1/orders `
@@ -99,20 +98,20 @@ curl.exe -X POST http://localhost:8080/api/v1/orders `
       -d '{"customerId":"customer-001","items":[{"productId":"prod-001","sku":"SKU-001","quantity":2,"unitPrice":19.99}]}'
 ```
 
-Le stock passe de `10` à `8`. Le terminal du service de notification affiche :
+Stock decreases from `10` to `8`. The notification service terminal displays:
 
 ```text
 Stock updated for product prod-001, sending notification...
 ```
 
-## Configuration et événement
+## Configuration and event
 
-Le Config Server sert les fichiers suivants :
+The Config Server serves these files:
 
 - `config-server/src/main/resources/config-repo/retail-platform.yml`
 - `config-server/src/main/resources/config-repo/notification-service.yml`
 
-L'événement `stock.updated` contient :
+The `stock.updated` event contains:
 
 ```json
 {
@@ -124,44 +123,43 @@ L'événement `stock.updated` contient :
 }
 ```
 
-Le consumer utilise son propre DTO et lit `occurredAt` comme une chaîne de
-caractères ISO-8601. Il ne dépend donc pas de la classe Java du producteur.
+The consumer uses its own DTO and reads `occurredAt` as an ISO-8601 string. It
+does not depend on the producer's Java class.
 
-Pour remplacer les valeurs locales :
+To override the local values:
 
 ```powershell
 $env:KAFKA_BOOTSTRAP_SERVERS="localhost:9092"
 $env:MONGODB_URI="mongodb://localhost:27017/retail"
 ```
 
-## Endpoints principaux
+## Main endpoints
 
-| Domaine | Méthodes |
+| Domain | Methods |
 |---|---|
 | Products | `GET/POST/PUT/DELETE /api/v1/products` |
 | Stock | `GET/POST /api/v1/stock`, `PATCH /api/v1/stock/{productId}/adjust` |
 | Orders | `GET/POST /api/v1/orders` |
 
-## Dépannage
+## Troubleshooting
 
-Si `notification-service` répète une erreur `InvalidDefinitionException` sur
-`java.time.Instant`, arrête puis redémarre le service avec le code à jour :
+If `notification-service` repeatedly logs an `InvalidDefinitionException` for
+`java.time.Instant`, stop and restart it with the latest code:
 
 ```powershell
 cd notification-service
 mvn spring-boot:run
 ```
 
-Kafka relisait alors le même message car sa valeur ne pouvait pas être
-désérialisée.
+Kafka was retrying the same message because its value could not be deserialized.
 
-Pour arrêter l'environnement :
+To stop the environment:
 
 ```powershell
 docker-compose down
 ```
 
-## Déploiement
+## Deployment
 
 ```bash
 gcloud builds submit --tag gcr.io/retail-platform-496417/retail-platform
