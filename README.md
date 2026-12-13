@@ -7,10 +7,11 @@ microservices architecture.
 ## Stack
 
 - Java 21, Spring Boot 3.5.14
-- MongoDB local or MongoDB Atlas
-- Kafka local or Confluent Cloud
+- MongoDB 8.0.40 (local Docker)
+- Apache Kafka 4.4.0 in KRaft mode (local Docker)
+- PostgreSQL 18 with pgvector 1.0.0 (local Docker)
 - Spring Cloud Config
-- Docker Compose, Docker, and Google Cloud Run
+- Docker Compose
 
 ## Architecture
 
@@ -40,26 +41,32 @@ Requirements: Java 21, Maven, and Docker Desktop.
 ### 1. Dependencies
 
 ```powershell
-docker-compose up -d
+docker compose up -d
+docker compose ps
 ```
 
-Kafka runs on `localhost:9092` and MongoDB runs on
-`mongodb://localhost:27017/retail`.
+Kafka runs without authentication on `localhost:9092`, MongoDB on
+`localhost:27018` (database `retail`), and PostgreSQL on `localhost:5432`.
+The PostgreSQL database is initialized with the `vector` extension. Its
+passwordless `trust` authentication is restricted to this local development
+setup; the published port is bound to loopback only.
 
 ### 2. Applications
 
-Open three terminals from the project root.
+Open three terminals. Activate the `local` profile in each one:
 
 Terminal 1:
 
 ```powershell
 cd config-server
+$env:SPRING_PROFILES_ACTIVE="local"
 mvn spring-boot:run
 ```
 
 Terminal 2:
 
 ```powershell
+$env:SPRING_PROFILES_ACTIVE="local"
 mvn spring-boot:run
 ```
 
@@ -67,11 +74,14 @@ Terminal 3:
 
 ```powershell
 cd notification-service
+$env:SPRING_PROFILES_ACTIVE="local"
 mvn spring-boot:run
 ```
 
-Start the Config Server first. Both clients load their configuration through
-`optional:configserver` and keep their local configuration as a fallback.
+Start the Config Server first. The `local` profile keeps its native,
+classpath-based repository and supplies local container addresses to both
+clients. The clients still use `optional:configserver` and retain their local
+configuration as a fallback.
 
 | Application | URL |
 |---|---|
@@ -110,6 +120,8 @@ The Config Server serves these files:
 
 - `config-server/src/main/resources/config-repo/retail-platform.yml`
 - `config-server/src/main/resources/config-repo/notification-service.yml`
+- `config-server/src/main/resources/config-repo/retail-platform-local.yml`
+- `config-server/src/main/resources/config-repo/notification-service-local.yml`
 
 The `stock.updated` event contains:
 
@@ -132,7 +144,7 @@ current shell to override the local values:
 
 ```powershell
 $env:KAFKA_BOOTSTRAP_SERVERS="localhost:9092"
-$env:MONGODB_URI="mongodb://localhost:27017/retail"
+$env:MONGODB_URI="mongodb://localhost:27018/retail"
 ```
 
 ## Main endpoints
@@ -158,10 +170,10 @@ Kafka was retrying the same message because its value could not be deserialized.
 To stop the environment:
 
 ```powershell
-docker-compose down
+docker compose down
 ```
 
-## Deployment
+## Legacy deployment commands
 
 ```bash
 gcloud builds submit --tag gcr.io/retail-platform-496417/retail-platform
