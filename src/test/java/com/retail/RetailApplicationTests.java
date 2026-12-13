@@ -2,14 +2,10 @@ package com.retail;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.TestPropertySource;
+import com.retail.support.AbstractIntegrationTest;
 
 @SpringBootTest
-@TestPropertySource(properties = {
-        "spring.data.mongodb.uri=mongodb://localhost:27017/retail-test",
-        "spring.kafka.bootstrap-servers=localhost:9092"
-})
-class RetailApplicationTests {
+class RetailApplicationTests extends AbstractIntegrationTest {
 
     @Test
     void contextLoads() {
