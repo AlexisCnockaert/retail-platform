@@ -126,7 +126,9 @@ The `stock.updated` event contains:
 The consumer uses its own DTO and reads `occurredAt` as an ISO-8601 string. It
 does not depend on the producer's Java class.
 
-To override the local values:
+`.env.example` lists the local values as a reference. Spring Boot does not load
+`.env` automatically when started with Maven; export the variables in the
+current shell to override the local values:
 
 ```powershell
 $env:KAFKA_BOOTSTRAP_SERVERS="localhost:9092"
