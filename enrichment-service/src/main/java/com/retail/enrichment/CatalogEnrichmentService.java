@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class CatalogEnrichmentService {
@@ -47,10 +48,11 @@ public class CatalogEnrichmentService {
             try {
                 EnrichedCatalog result = generator.generate(event);
                 validator.validate(event, result);
-                enrichedCatalog.put(event.productId(), result);
                 if (vectorStore != null) {
                     vectorStore.add(List.of(Document.builder()
-                            .id(event.productId())
+                            .id(UUID.nameUUIDFromBytes(
+                                    event.productId().getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                                    .toString())
                             .text("""
                                     %s %s %s %s
                                     %s
@@ -63,10 +65,13 @@ public class CatalogEnrichmentService {
                             .metadata("category", result.category())
                             .build()));
                 }
+                enrichedCatalog.put(event.productId(), result);
                 log.info("Catalog enriched: productId={} attempt={}",
                         event.productId(), attempt);
                 return result;
             } catch (RuntimeException exception) {
+                log.warn("Enrichment rejected for productId={} reason={}",
+                        event.productId(), exception.getMessage());
                 lastFailure = exception instanceof IllegalArgumentException
                         ? (IllegalArgumentException) exception
                         : new IllegalArgumentException("Generator failed", exception);
