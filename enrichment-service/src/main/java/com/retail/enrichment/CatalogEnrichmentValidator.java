@@ -3,9 +3,22 @@ package com.retail.enrichment;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Set;
 
 @Component
 public class CatalogEnrichmentValidator {
+
+    private static final Set<String> ALLOWED_AUDIENCES = Set.of(
+            "Particuliers",
+            "Professionnels",
+            "Familles",
+            "Etudiants",
+            "Sportifs",
+            "Cuisiniers",
+            "Randonneurs",
+            "Jardiniers",
+            "Lecteurs",
+            "Tous");
 
     public void validate(ProductCatalogEvent source, EnrichedCatalog result) {
         if (result == null) {
@@ -20,7 +33,10 @@ public class CatalogEnrichmentValidator {
         requireText(result.title(), 2, 120, "title");
         requireText(result.description(), 20, 1000, "description");
         requireText(result.category(), 2, 80, "category");
-        requireText(result.audience(), 2, 120, "audience");
+        if (!ALLOWED_AUDIENCES.contains(result.audience())) {
+            throw new IllegalArgumentException(
+                    "Audience must be one of: " + ALLOWED_AUDIENCES);
+        }
 
         List<String> tags = result.tags();
         if (tags == null || tags.isEmpty() || tags.size() > 10) {

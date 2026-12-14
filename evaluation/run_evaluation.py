@@ -13,8 +13,18 @@ DATASET = json.loads(
 
 def ollama_generate(model, source):
     prompt = (
+        "Create a French catalog fiche. Use only French words. "
         "Return valid JSON only with productId, sku, title, description, "
-        "category, tags and audience. Preserve productId and sku exactly.\n"
+        "category, tags and audience. Preserve productId and sku exactly. "
+        "Category must exactly match the source category. "
+        "tags must be a JSON list containing 1 to 10 French words or phrases "
+        "without English words. "
+        "audience must be exactly one of: Particuliers, Professionnels, "
+        "Familles, Etudiants, Sportifs, Cuisiniers, Randonneurs, "
+        "Jardiniers, Lecteurs, Tous. "
+        "title must contain 2 to 120 characters. "
+        "description must contain 20 to 1000 characters. "
+        "Return no Markdown or explanatory text.\n"
         f"productId={source['productId']}\n"
         f"sku={source['sku']}\n"
         f"name={source['name']}\n"

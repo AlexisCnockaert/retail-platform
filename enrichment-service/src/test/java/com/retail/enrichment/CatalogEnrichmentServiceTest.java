@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,7 +23,7 @@ class CatalogEnrichmentServiceTest {
                         "A lightweight and durable laptop designed for frequent travelers.",
                         "Electronics",
                         List.of("laptop", "travel", "portable"),
-                        "Professionals and students");
+                        "Professionnels");
         CatalogEnrichmentService service =
                 new CatalogEnrichmentService(generator, validator);
 
@@ -102,6 +101,25 @@ class CatalogEnrichmentServiceTest {
                 .hasMessageContaining("rejected after 3 attempts");
     }
 
+    @Test
+    void rejectsGenericAllAudience() {
+        CatalogEnrichmentGenerator generator = event ->
+                new EnrichedCatalog(
+                        event.productId(),
+                        event.sku(),
+                        "Chaise bleue",
+                        "Une chaise bleue confortable pour une cuisine moderne.",
+                        "Mobilier",
+                        List.of("chaise", "bleu", "cuisine"),
+                        "all");
+        CatalogEnrichmentService service =
+                new CatalogEnrichmentService(generator, validator);
+
+        assertThatThrownBy(() -> service.enrich(sourceEvent()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("rejected after 3 attempts");
+    }
+
     private ProductCatalogEvent sourceEvent() {
         return new ProductCatalogEvent(
                 "product-1",
@@ -120,6 +138,6 @@ class CatalogEnrichmentServiceTest {
                 "A lightweight and durable laptop designed for frequent travelers.",
                 "Electronics",
                 List.of("laptop", "travel", "portable"),
-                "Professionals and students");
+                "Professionnels");
     }
 }

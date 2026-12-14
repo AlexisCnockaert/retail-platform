@@ -16,9 +16,21 @@ public class OllamaCatalogEnrichmentGenerator implements CatalogEnrichmentGenera
     @Override
     public EnrichedCatalog generate(ProductCatalogEvent event) {
         String prompt = """
-                Create a catalog enrichment for this product.
-                Preserve the exact productId and sku.
-                Return only JSON with title, description, category, tags and audience.
+                Cree une fiche catalogue en francais pour ce produit.
+                Preserve exactement productId et sku.
+                Utilise uniquement des mots francais pour title, description,
+                category, tags et audience.
+                Retourne uniquement un objet JSON valide avec ces champs:
+                title, description, category, tags, audience.
+                Ne retourne aucun commentaire, texte explicatif ou balise Markdown.
+                title doit contenir entre 2 et 120 caracteres.
+                description doit contenir entre 20 et 1000 caracteres.
+                category doit reprendre exactement la categorie source.
+                tags doit etre une liste JSON de 1 a 10 mots ou expressions francaises,
+                sans mot anglais.
+                audience doit etre exactement une de ces valeurs:
+                Particuliers, Professionnels, Familles, Etudiants, Sportifs,
+                Cuisiniers, Randonneurs, Jardiniers, Lecteurs, Tous.
 
                 Product:
                 productId=%s
