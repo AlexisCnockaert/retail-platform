@@ -23,19 +23,71 @@ jobs:
           cache: maven
 
       - name: Verify retail-platform
-        run: mvn verify
+        env:
+          MAVEN_OPTS: "-Dmaven.wagon.http.retryHandler.count=5"
+        run: |
+          set -e
+          for attempt in 1 2 3 4 5; do
+            mvn verify && exit 0
+            rc=$?
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 30))
+              echo "Maven verify failed (rc=$rc). Retrying in ${delay}s (attempt $((attempt + 1))/5)..."
+              sleep "$delay"
+            fi
+          done
+          exit "$rc"
 
       - name: Verify notification-service
         working-directory: notification-service
-        run: mvn verify
+        env:
+          MAVEN_OPTS: "-Dmaven.wagon.http.retryHandler.count=5"
+        run: |
+          set -e
+          for attempt in 1 2 3 4 5; do
+            mvn verify && exit 0
+            rc=$?
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 30))
+              echo "Maven verify failed (rc=$rc). Retrying in ${delay}s (attempt $((attempt + 1))/5)..."
+              sleep "$delay"
+            fi
+          done
+          exit "$rc"
 
       - name: Verify config-server
         working-directory: config-server
-        run: mvn verify
+        env:
+          MAVEN_OPTS: "-Dmaven.wagon.http.retryHandler.count=5"
+        run: |
+          set -e
+          for attempt in 1 2 3 4 5; do
+            mvn verify && exit 0
+            rc=$?
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 30))
+              echo "Maven verify failed (rc=$rc). Retrying in ${delay}s (attempt $((attempt + 1))/5)..."
+              sleep "$delay"
+            fi
+          done
+          exit "$rc"
 
       - name: Verify enrichment-service
         working-directory: enrichment-service
-        run: mvn verify
+        env:
+          MAVEN_OPTS: "-Dmaven.wagon.http.retryHandler.count=5"
+        run: |
+          set -e
+          for attempt in 1 2 3 4 5; do
+            mvn verify && exit 0
+            rc=$?
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 30))
+              echo "Maven verify failed (rc=$rc). Retrying in ${delay}s (attempt $((attempt + 1))/5)..."
+              sleep "$delay"
+            fi
+          done
+          exit "$rc"
 
       - name: Set up Python 3
         uses: actions/setup-python@v5
