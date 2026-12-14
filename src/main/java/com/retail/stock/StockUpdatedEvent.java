@@ -8,10 +8,10 @@ public record StockUpdatedEvent(
         String sku,
         int quantityChanged,
         StockMovementReason reason,
-        Instant occurredAt
+        String occurredAt
 ) {
     public StockUpdatedEvent(String productId, String sku,
                               int quantityChanged, StockMovementReason reason) {
-        this(productId, sku, quantityChanged, reason, Instant.now());
+        this(productId, sku, quantityChanged, reason, Instant.now().toString());
     }
 }

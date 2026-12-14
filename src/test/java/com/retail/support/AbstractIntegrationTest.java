@@ -17,6 +17,6 @@ public abstract class AbstractIntegrationTest {
 
     @Container
     @ServiceConnection
-    static final KafkaContainer kafka =
+    protected static final KafkaContainer kafka =
             new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.8.0"));
 }
