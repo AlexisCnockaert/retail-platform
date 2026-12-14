@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Verify retail-platform
+        run: mvn verify
+
+      - name: Verify notification-service
+        working-directory: notification-service
+        run: mvn verify
+
+      - name: Verify config-server
+        working-directory: config-server
+        run: mvn verify

@@ -90,6 +90,31 @@ configuration as a fallback.
 | Config Server | http://localhost:8888 |
 | Notification service | http://localhost:8081 |
 
+### 3. Run the tests
+
+From the project root, run the main service tests:
+
+```powershell
+mvn verify
+```
+
+Run the notification-service tests separately:
+
+```powershell
+cd notification-service
+mvn verify
+```
+
+Run the Config Server build and tests separately:
+
+```powershell
+cd config-server
+mvn verify
+```
+
+The main service test suite uses Docker/Testcontainers for MongoDB and Kafka.
+Docker Desktop must be running before invoking the integration tests.
+
 ## Test the Kafka flow
 
 Initialize stock:
