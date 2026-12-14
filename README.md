@@ -19,6 +19,7 @@ microservices architecture.
 retail-platform       : API, orders and stock       : 8080
 config-server         : centralized configuration  : 8888
 notification-service  : Kafka consumer              : 8081
+enrichment-service    : Ollama catalog enrichment  : 8082
 ```
 
 Main flow:
@@ -29,6 +30,11 @@ POST /orders
             -> retail-platform decrements stock
             -> stock.updated
             -> notification-service logs a notification
+
+POST /products or PUT /products/{id}
+            -> product.created or product.updated
+            -> enrichment-service validates a structured Ollama result
+            -> GET /api/v1/enriched/{productId}
 ```
 
 The main service keeps all existing business logic. The `notification-service`
@@ -98,6 +104,35 @@ From the project root, run the main service tests:
 mvn verify
 ```
 
+## Catalog Enrichment service
+
+The `enrichment-service` consumes `product.created` and `product.updated` Kafka
+events. It generates structured catalog fields with Ollama and keeps validated
+records in memory before exposing them at
+`GET /api/v1/enriched/{productId}`.
+
+Requirements for real LLM enrichment:
+
+- Ollama installed and running on `http://localhost:11434`
+- A local chat model, for example `llama3.2:3b`
+
+PowerShell:
+
+```powershell
+ollama pull llama3.2:3b
+ollama serve
+```
+
+Start the enrichment service:
+
+```powershell
+cd enrichment-service
+$env:OLLAMA_CHAT_MODEL="llama3.2:3b"
+mvn spring-boot:run
+```
+
+It listens on `http://localhost:8082`.
+
 Run the notification-service tests separately:
 
 ```powershell
@@ -109,6 +144,13 @@ Run the Config Server build and tests separately:
 
 ```powershell
 cd config-server
+mvn verify
+```
+
+Run the Catalog Enrichment tests separately:
+
+```powershell
+cd enrichment-service
 mvn verify
 ```
 

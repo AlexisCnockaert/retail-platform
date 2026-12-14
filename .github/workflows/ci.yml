@@ -32,3 +32,7 @@ jobs:
       - name: Verify config-server
         working-directory: config-server
         run: mvn verify
+
+      - name: Verify enrichment-service
+        working-directory: enrichment-service
+        run: mvn verify

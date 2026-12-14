@@ -1,10 +1,12 @@
 package com.retail.product;
 
 import com.retail.common.ResourceNotFoundException;
+import com.retail.config.KafkaTopics;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -13,6 +15,7 @@ import org.springframework.stereotype.Service;
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final KafkaTemplate<String, Object> kafkaTemplate;
 
     public Page<ProductResponse> findAll(int page, int size, String category) {
         var pageable = PageRequest.of(page, size);
@@ -52,6 +55,9 @@ public class ProductService {
         );
 
         Product saved = productRepository.save(product);
+        kafkaTemplate.send(KafkaTopics.PRODUCT_CREATED, saved.id(),
+                new ProductEvent(saved.id(), saved.sku(), saved.name(),
+                        saved.category(), saved.description(), saved.active()));
         log.info("Product created: id={} sku={}", saved.id(), saved.sku());
         return ProductResponse.from(saved);
     }
@@ -73,7 +79,11 @@ public class ProductService {
                 null // @LastModifiedDate met à jour automatiquement
         );
 
-        return ProductResponse.from(productRepository.save(updated));
+        Product saved = productRepository.save(updated);
+        kafkaTemplate.send(KafkaTopics.PRODUCT_UPDATED, saved.id(),
+                new ProductEvent(saved.id(), saved.sku(), saved.name(),
+                        saved.category(), saved.description(), saved.active()));
+        return ProductResponse.from(saved);
     }
 
     public void delete(String id) {

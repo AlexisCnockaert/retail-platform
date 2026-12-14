@@ -1,6 +1,7 @@
 package com.retail.product;
 
 import com.retail.common.ResourceNotFoundException;
+import com.retail.config.KafkaTopics;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeAll;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.kafka.core.KafkaTemplate;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -17,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -27,6 +31,9 @@ class ProductServiceTest {
     @Mock
     private ProductRepository productRepository;
 
+    @Mock
+    private KafkaTemplate<String, Object> kafkaTemplate;
+
     private ProductService productService;
 
     @BeforeAll
@@ -36,7 +43,7 @@ class ProductServiceTest {
 
     @BeforeEach
     void setUp() {
-        productService = new ProductService(productRepository);
+        productService = new ProductService(productRepository, kafkaTemplate);
     }
 
     @Test
@@ -56,6 +63,11 @@ class ProductServiceTest {
         assertThat(response.id()).isEqualTo("product-1");
         assertThat(response.sku()).isEqualTo("LAP-1");
         verify(productRepository).save(any(Product.class));
+        verify(kafkaTemplate).send(
+                eq(KafkaTopics.PRODUCT_CREATED),
+                eq("product-1"),
+                argThat(event -> event instanceof ProductEvent
+                        && "LAP-1".equals(((ProductEvent) event).sku())));
     }
 
     @Test
@@ -100,6 +112,11 @@ class ProductServiceTest {
         assertThat(response.id()).isEqualTo("product-1");
         assertThat(response.sku()).isEqualTo("LAP-1");
         assertThat(response.active()).isFalse();
+        verify(kafkaTemplate).send(
+                eq(KafkaTopics.PRODUCT_UPDATED),
+                eq("product-1"),
+                argThat(event -> event instanceof ProductEvent
+                        && "New name".equals(((ProductEvent) event).name())));
     }
 
     @Test

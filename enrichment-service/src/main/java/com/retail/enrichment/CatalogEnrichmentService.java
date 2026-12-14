@@ -1,0 +1,56 @@
+package com.retail.enrichment;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.util.concurrent.ConcurrentHashMap;
+
+@Service
+public class CatalogEnrichmentService {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(CatalogEnrichmentService.class);
+    private static final int MAX_ATTEMPTS = 3;
+
+    private final CatalogEnrichmentGenerator generator;
+    private final CatalogEnrichmentValidator validator;
+    private final ConcurrentHashMap<String, EnrichedCatalog> enrichedCatalog =
+            new ConcurrentHashMap<>();
+
+    public CatalogEnrichmentService(
+            CatalogEnrichmentGenerator generator,
+            CatalogEnrichmentValidator validator) {
+        this.generator = generator;
+        this.validator = validator;
+    }
+
+    public EnrichedCatalog enrich(ProductCatalogEvent event) {
+        IllegalArgumentException lastFailure = null;
+
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            try {
+                EnrichedCatalog result = generator.generate(event);
+                validator.validate(event, result);
+                enrichedCatalog.put(event.productId(), result);
+                log.info("Catalog enriched: productId={} attempt={}",
+                        event.productId(), attempt);
+                return result;
+            } catch (RuntimeException exception) {
+                lastFailure = exception instanceof IllegalArgumentException
+                        ? (IllegalArgumentException) exception
+                        : new IllegalArgumentException("Generator failed", exception);
+                log.warn("Invalid enrichment for productId={} attempt={}/{}",
+                        event.productId(), attempt, MAX_ATTEMPTS);
+            }
+        }
+
+        throw new IllegalArgumentException(
+                "Catalog enrichment rejected after " + MAX_ATTEMPTS + " attempts",
+                lastFailure);
+    }
+
+    public EnrichedCatalog findByProductId(String productId) {
+        return enrichedCatalog.get(productId);
+    }
+}

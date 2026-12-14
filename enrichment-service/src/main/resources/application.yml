@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: enrichment-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: enrichment-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.retail.*"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: com.retail.enrichment.ProductCatalogEvent
+
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        model: ${OLLAMA_CHAT_MODEL:llama3.2:3b}
+        options:
+          temperature: 0.2
+
+server:
+  port: 8082
