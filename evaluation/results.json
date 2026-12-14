@@ -1,0 +1,26 @@
+{
+  "generatedAt": "2026-12-14T19:28:23+01:00",
+  "models": [
+    {
+      "model": "llama3.2:3b",
+      "valid_json": "24/24",
+      "identity_accuracy": 100.0,
+      "category_accuracy": 100.0,
+      "hallucination_rate": 0.0,
+      "tag_hits": 0,
+      "latency_p50_ms": 2693.2,
+      "latency_avg_ms": 2968.6
+    },
+    {
+      "model": "qwen2.5:3b",
+      "valid_json": "23/24",
+      "identity_accuracy": 95.8,
+      "category_accuracy": 95.8,
+      "hallucination_rate": 0.0,
+      "tag_hits": 0,
+      "latency_p50_ms": 2784.6,
+      "latency_avg_ms": 3650.0
+    }
+  ],
+  "notes": "Tag_hits is 0 because the metric used exact source-tag overlap and Ollama produced mostly reformulated tags."
+}

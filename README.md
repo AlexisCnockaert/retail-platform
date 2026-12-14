@@ -170,6 +170,55 @@ Verify the enrichment HTTP route:
 curl.exe -i http://localhost:8082/api/v1/enriched/missing
 ```
 
+## Evaluation and human review
+
+Run the local 24-case Ollama comparison:
+
+```powershell
+cd evaluation
+py -3 -m pip install -r requirements.txt
+py -3 run_evaluation.py llama3.2:3b qwen2.5:3b
+```
+
+Run the deterministic evaluation tests:
+
+```powershell
+cd ..
+py -3 -m pytest evaluation/test_evaluation.py -q
+```
+
+The current local measured result is recorded in
+`evaluation/results.json`. It is a real result from Ollama on this machine,
+not an idealized score.
+
+Human relecture endpoints:
+
+```text
+GET  /api/v1/enriched/{productId}/review
+PUT  /api/v1/enriched/{productId}/review
+```
+
+Example approval:
+
+```json
+{
+  "status": "APPROVED",
+  "reviewer": "Alexis",
+  "comment": "Description and category validated"
+}
+```
+
+Only approved enriched catalog entries are returned by
+`GET /api/v1/enriched/{productId}`.
+
+Observability endpoints:
+
+```text
+GET /actuator/health
+GET /actuator/metrics
+GET /actuator/prometheus
+```
+
 Run the notification-service tests separately:
 
 ```powershell

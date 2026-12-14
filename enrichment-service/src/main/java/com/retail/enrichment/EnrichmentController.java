@@ -11,15 +11,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class EnrichmentController {
 
     private final CatalogEnrichmentService enrichmentService;
+    private final EnrichmentReviewStore reviewStore;
 
-    public EnrichmentController(CatalogEnrichmentService enrichmentService) {
+    public EnrichmentController(
+            CatalogEnrichmentService enrichmentService,
+            EnrichmentReviewStore reviewStore) {
         this.enrichmentService = enrichmentService;
+        this.reviewStore = reviewStore;
     }
 
     @GetMapping("/{productId}")
     public ResponseEntity<EnrichedCatalog> get(@PathVariable String productId) {
         EnrichedCatalog result = enrichmentService.findByProductId(productId);
-        return result == null
+        return result == null || !reviewStore.isApproved(productId)
                 ? ResponseEntity.notFound().build()
                 : ResponseEntity.ok(result);
     }

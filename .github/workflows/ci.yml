@@ -36,3 +36,13 @@ jobs:
       - name: Verify enrichment-service
         working-directory: enrichment-service
         run: mvn verify
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+
+      - name: Verify evaluation metrics
+        run: |
+          python -m pip install -r evaluation/requirements.txt
+          python -m pytest evaluation/test_evaluation.py -q

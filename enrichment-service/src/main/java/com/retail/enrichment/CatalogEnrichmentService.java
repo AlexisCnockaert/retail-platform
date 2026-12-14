@@ -6,6 +6,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
@@ -22,16 +25,18 @@ public class CatalogEnrichmentService {
     private final CatalogEnrichmentValidator validator;
     private final ConcurrentHashMap<String, EnrichedCatalog> enrichedCatalog =
             new ConcurrentHashMap<>();
+    private final EnrichmentReviewStore reviewStore;
     private VectorStore vectorStore;
+    private MeterRegistry meterRegistry;
 
     public CatalogEnrichmentService(
             CatalogEnrichmentGenerator generator,
             CatalogEnrichmentValidator validator) {
         this.generator = generator;
         this.validator = validator;
+        this.reviewStore = null;
     }
 
-    @Autowired
     public CatalogEnrichmentService(
             CatalogEnrichmentGenerator generator,
             CatalogEnrichmentValidator validator,
@@ -39,12 +44,36 @@ public class CatalogEnrichmentService {
         this.generator = generator;
         this.validator = validator;
         this.vectorStore = vectorStore;
+        this.reviewStore = null;
+    }
+
+    @Autowired
+    public CatalogEnrichmentService(
+            CatalogEnrichmentGenerator generator,
+            CatalogEnrichmentValidator validator,
+            VectorStore vectorStore,
+            MeterRegistry meterRegistry,
+            EnrichmentReviewStore reviewStore) {
+        this.generator = generator;
+        this.validator = validator;
+        this.vectorStore = vectorStore;
+        this.meterRegistry = meterRegistry;
+        this.reviewStore = reviewStore;
     }
 
     public EnrichedCatalog enrich(ProductCatalogEvent event) {
         IllegalArgumentException lastFailure = null;
+        Timer.Sample sample = meterRegistry == null
+                ? null
+                : Timer.start(meterRegistry);
 
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            if (meterRegistry != null) {
+                Counter.builder("catalog.enrichment.attempt")
+                        .tag("product_id", event.productId())
+                        .register(meterRegistry)
+                        .increment();
+            }
             try {
                 EnrichedCatalog result = generator.generate(event);
                 validator.validate(event, result);
@@ -66,6 +95,16 @@ public class CatalogEnrichmentService {
                             .build()));
                 }
                 enrichedCatalog.put(event.productId(), result);
+                if (reviewStore != null) {
+                    reviewStore.pending(event.productId());
+                }
+                if (meterRegistry != null) {
+                    Counter.builder("catalog.enrichment.success")
+                            .register(meterRegistry)
+                            .increment();
+                    sample.stop(Timer.builder("catalog.enrichment.duration")
+                            .register(meterRegistry));
+                }
                 log.info("Catalog enriched: productId={} attempt={}",
                         event.productId(), attempt);
                 return result;
@@ -80,6 +119,15 @@ public class CatalogEnrichmentService {
             }
         }
 
+        if (meterRegistry != null) {
+            Counter.builder("catalog.enrichment.rejected")
+                    .register(meterRegistry)
+                    .increment();
+            if (sample != null) {
+                sample.stop(Timer.builder("catalog.enrichment.duration")
+                        .register(meterRegistry));
+            }
+        }
         throw new IllegalArgumentException(
                 "Catalog enrichment rejected after " + MAX_ATTEMPTS + " attempts",
                 lastFailure);

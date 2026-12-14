@@ -24,6 +24,15 @@ spring:
 server:
   port: 8082
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: never
+
 spring.datasource:
   url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/retail}
   username: ${POSTGRES_USER:retail}
