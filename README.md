@@ -1,8 +1,96 @@
 # retail-platform
 
-Spring Boot e-commerce backend with MongoDB and Kafka. The project contains the
-main service and two additional applications that introduce a minimal
-microservices architecture.
+Spring Boot portfolio project for a local retail catalogue.
+
+The repository combines a catalogue API, Kafka event flows, an Ollama catalog
+enrichment service, PGvector similarity search and an MCP tool server. It runs
+with local Docker containers and local Ollama models; no paid cloud service or
+API key is required.
+
+## Demo
+
+The demo starts the local infrastructure and the applications, then creates a
+product and follows its enrichment.
+
+```powershell
+docker compose up -d
+
+$env:SPRING_PROFILES_ACTIVE="local"
+cd config-server
+mvn spring-boot:run
+```
+
+Open two more terminals:
+
+```powershell
+# retail-platform
+$env:SPRING_PROFILES_ACTIVE="local"
+mvn spring-boot:run
+```
+
+```powershell
+# notification-service
+cd notification-service
+$env:SPRING_PROFILES_ACTIVE="local"
+mvn spring-boot:run
+```
+
+Start the enrichment service from its module:
+
+```powershell
+cd enrichment-service
+mvn spring-boot:run
+```
+
+Create a product:
+
+```powershell
+$body = @{
+  name = "Chaise bleue test"
+  sku = "CHAIR-BLUE-DEMO"
+  category = "Mobilier"
+  price = 49.90
+  description = "Chaise plastique bleue pour cuisine"
+} | ConvertTo-Json
+
+$product = Invoke-RestMethod `
+  -Uri "http://localhost:8080/api/v1/products" `
+  -Method Post `
+  -ContentType "application/json" `
+  -Body $body
+
+$product.id
+```
+
+Poll the human-review status:
+
+```powershell
+Invoke-RestMethod `
+  -Uri "http://localhost:8082/api/v1/enriched/$($product.id)/review"
+```
+
+Approve it:
+
+```powershell
+$review = @{
+  status = "APPROVED"
+  reviewer = "Alexis"
+  comment = "Description and category validated"
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Uri "http://localhost:8082/api/v1/enriched/$($product.id)/review" `
+  -Method Put `
+  -ContentType "application/json" `
+  -Body $review
+```
+
+Read the approved enriched catalog:
+
+```powershell
+Invoke-RestMethod `
+  -Uri "http://localhost:8082/api/v1/enriched/$($product.id)"
+```
 
 ## Stack
 
@@ -218,6 +306,51 @@ GET /actuator/health
 GET /actuator/metrics
 GET /actuator/prometheus
 ```
+
+## Measured results
+
+The 24-case local Ollama comparison produced these measured results:
+
+| Model | Valid JSON | Identity Accuracy | Category Accuracy | Qwen timeout |
+|---|---:|---:|---:|---:|
+| llama3.2:3b | 24/24 | 100.0% | 100.0% | no |
+| qwen2.5:3b | 23/24 | 95.8% | 95.8% | one case timed out |
+
+Measured latency:
+
+| Model | P50 latency | Average latency |
+|---|---:|---:|
+| llama3.2:3b | 2693.2 ms | 2968.6 ms |
+| qwen2.5:3b | 2784.6 ms | 3650.0 ms |
+
+These values are the result of real local Ollama calls on this machine.
+They are not benchmark claims for every model or every environment.
+
+Runtime validation also confirmed:
+
+- Ollama embedding dimension: 768.
+- PGvector table: `vector_store`.
+- MCP tools: search, read and launch enrichment.
+- Human review: PENDING returned 404 before approval and approved content
+  returned 200 afterward.
+- Micrometer: success, rejection and duration metrics exposed through
+  `/actuator/prometheus`.
+
+## Limitations
+
+- Ollama is small compared with hosted frontier models.
+- JSON output can still require retries.
+- The evaluation checks identity and category rules; it is not a full semantic
+  quality benchmark.
+- The exact-tag overlap metric produced 0 hits because several valid outputs
+  used reformulated tags.
+- Enriched records are held in memory and may disappear when the enrichment
+  service restarts.
+- An external MCP client has not yet been used for an automated end-to-end
+  session.
+- No screenshot or screen recording is stored in the repository.
+- Spring Boot remains at 3.5.14 for the existing services and 4.1.3 for the
+  enrichment service. No migration of the existing services was performed.
 
 Run the notification-service tests separately:
 
