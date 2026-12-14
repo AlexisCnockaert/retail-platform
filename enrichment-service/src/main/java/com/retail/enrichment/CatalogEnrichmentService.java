@@ -3,8 +3,12 @@ package com.retail.enrichment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
 
 @Service
 public class CatalogEnrichmentService {
@@ -17,12 +21,23 @@ public class CatalogEnrichmentService {
     private final CatalogEnrichmentValidator validator;
     private final ConcurrentHashMap<String, EnrichedCatalog> enrichedCatalog =
             new ConcurrentHashMap<>();
+    private VectorStore vectorStore;
 
     public CatalogEnrichmentService(
             CatalogEnrichmentGenerator generator,
             CatalogEnrichmentValidator validator) {
         this.generator = generator;
         this.validator = validator;
+    }
+
+    @Autowired
+    public CatalogEnrichmentService(
+            CatalogEnrichmentGenerator generator,
+            CatalogEnrichmentValidator validator,
+            VectorStore vectorStore) {
+        this.generator = generator;
+        this.validator = validator;
+        this.vectorStore = vectorStore;
     }
 
     public EnrichedCatalog enrich(ProductCatalogEvent event) {
@@ -33,6 +48,21 @@ public class CatalogEnrichmentService {
                 EnrichedCatalog result = generator.generate(event);
                 validator.validate(event, result);
                 enrichedCatalog.put(event.productId(), result);
+                if (vectorStore != null) {
+                    vectorStore.add(List.of(Document.builder()
+                            .id(event.productId())
+                            .text("""
+                                    %s %s %s %s
+                                    %s
+                                    """.formatted(
+                                    result.title(), result.category(),
+                                    result.description(), result.audience(),
+                                    String.join(", ", result.tags())))
+                            .metadata("productId", event.productId())
+                            .metadata("sku", event.sku())
+                            .metadata("category", result.category())
+                            .build()));
+                }
                 log.info("Catalog enriched: productId={} attempt={}",
                         event.productId(), attempt);
                 return result;

@@ -133,6 +133,43 @@ mvn spring-boot:run
 
 It listens on `http://localhost:8082`.
 
+### Similarity search and MCP
+
+The enrichment service stores validated catalog documents in PostgreSQL
+through the PGvector `vector_store` table. The embedding model is configured
+separately from the Ollama chat model:
+
+```yaml
+spring.ai.ollama.embedding.model: nomic-embed-text
+spring.ai.vectorstore.pgvector.dimensions: 768
+```
+
+Before the first real embedding call, pull both local models:
+
+```powershell
+ollama pull llama3.2:3b
+ollama pull nomic-embed-text
+```
+
+The MCP WebMVC server exposes three tools:
+
+- `search_similar_products`
+- `get_product_enrichment`
+- `launch_product_enrichment`
+
+Verify PGvector directly:
+
+```powershell
+docker exec retail-postgres psql -U retail -d retail -c "\dx"
+docker exec retail-postgres psql -U retail -d retail -c "\d vector_store"
+```
+
+Verify the enrichment HTTP route:
+
+```powershell
+curl.exe -i http://localhost:8082/api/v1/enriched/missing
+```
+
 Run the notification-service tests separately:
 
 ```powershell
